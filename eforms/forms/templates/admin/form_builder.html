@@ -1,0 +1,79 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <title>Design Form: {{forms.title}}</title>
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="stylesheet" href="{% static "css/font-awesome.min.css" %}">
+        <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}" />
+        <link rel="stylesheet" href="{% static 'css/formio.full.min.css' %}">
+        <script src="{% static 'js/formio.full.min.js' %}"></script>
+        <style>
+            body { margin: 0; padding: 20px; font-family: Arial, sans-serif; background-color: #f4f6f9; }
+            .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #dee2e6; }
+            .btn-save { background-color: #28a745; color: white; border: none; padding: 10px 20px; font-size: 16px; cursor: pointer; border-radius: 4px; }
+            .btn-save:hover { background-color: #218838; }
+            #builder { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        </style>
+    </head>
+    <body>
+        <div class="header">
+            <h2>Design: {{forms.title}}</h2>
+            <button class="btn-save" id="save-btn">Save Form</button>
+        </div>  
+        <div id="builder"></div>
+
+        <script>
+            window.onload = function(){
+                const formId = "{{ forms.id }}";
+                let formioBuilderInstance = null;
+
+                fetch(`/forms/${formId}/schema/`)
+                    .then(res => {
+                        if(!res.ok) throw new Error('Not Connected API Django')
+                        return res.json();
+                    })
+                    .then(schema => {
+                        Formio.builder(document.getElementById('builder'), schema, {
+                            builder: {
+                                premium: false,
+                                resource: false
+                            }
+                        }).then(instance => {
+                            formioBuilderInstance = instance;
+                        });
+                    })
+                    .catch(err => {
+                        console.error("Error: ", err);
+                        alert("ERROR connect DB")
+                    })
+                document.getElementById('save-btn').addEventListener('click', function() {
+                    if (!formioBuilderInstance) return;
+                    const currentSchema = formioBuilderInstance.schema;
+
+                    fetch(`/forms/${formId}/save/`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': '{{ csrf_token }}'
+                        },
+                        body: JSON.stringify({schema:currentSchema})
+                    })
+                    .then(res=> res.json())
+                    .then(data => {
+                        if(data.status === 'success'){
+                            alert('Save form success');
+                        }else{
+                            alert('Lỗi: ' + data.message);
+                        }
+                    })
+                    .catch(err=> console.error("Lỗi gửi dữ liệu local:", err))
+                })
+            }
+        </script>
+    </body>
+</html>
